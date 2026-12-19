@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>بطل السكر</title>
+<meta name="claude:search" content="لعبة عربية حركية تعليمية تعلّم الأطفال والمراهقين التعايش مع مرض السكر. يحرّك اللاعب شخصيته لجمع الأداة الصحيحة بالترتيب مثل فحص السكر والإنسولين وعلاج الانخفاض وأخذها للمريض، عبر ثماني مراحل وتدريبات، وفي النهاية شهادة. بألوان زرقاء مرحة وتناسب الجوال، وتشبه ألعاب المنصات التعليمية.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Tajawal:wght@400;500;700;800&display=swap">
+<style>
+/* Layout: one column app, menu of 8 levels -> side-view canvas stage with HUD above and controls below -> certificate. */
+:root{
+  --bg:#E4F3FC; --card:#FFFFFF; --ink:#102F49; --muted:#4F6F88; --line:#C4DDEE;
+  --accent:#1E7BD8; --accent-ink:#FFFFFF; --good:#168A5B; --good-bg:#DDF5E9;
+  --bad:#C93A3F; --bad-bg:#FDE6E6; --info-bg:#E9F2FB; --sun:#F7B731;
+  --font-display:'Lalezar','Tajawal',system-ui,sans-serif; --font-body:'Tajawal',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0C2032; --card:#14324B; --ink:#E6F4FD; --muted:#9DBBD2; --line:#25506F;
+  --accent:#4DA3F5; --accent-ink:#06223A; --good:#4CD39A; --good-bg:#103F33;
+  --bad:#FF8085; --bad-bg:#4A1F27; --info-bg:#173B58; --sun:#FFC95A; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0C2032; --card:#14324B; --ink:#E6F4FD; --muted:#9DBBD2; --line:#25506F;
+  --accent:#4DA3F5; --accent-ink:#06223A; --good:#4CD39A; --good-bg:#103F33;
+  --bad:#FF8085; --bad-bg:#4A1F27; --info-bg:#173B58; --sun:#FFC95A; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55;
+  padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));margin:0}
+#app{max-width:680px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h1,h2,h3{font-family:var(--font-display);font-weight:400;margin:0;text-wrap:balance;line-height:1.2}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+.btn{background:var(--accent);color:var(--accent-ink);border:0;border-radius:12px;padding:10px 18px;font-weight:700;min-height:44px}
+.btn.alt{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+.btn:active{transform:translateY(1px)}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+
+/* menu */
+.hero{background:var(--card);border-radius:18px;padding:22px 18px;display:flex;flex-direction:column;gap:10px;border:2px solid var(--line)}
+.hero h1{font-size:clamp(38px,9vw,56px);color:var(--accent)}
+.hero p{margin:0;color:var(--muted);max-width:56ch}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:6px}
+.how div{background:var(--info-bg);border-radius:10px;padding:8px 10px;font-size:14px}
+.how b{display:block;color:var(--accent)}
+.sumbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.sumbar .tot{font-weight:800}
+.levels{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.lv{text-align:right;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px;min-width:0}
+.lv:hover{border-color:var(--accent)}
+.lv .n{font-family:var(--font-display);font-size:14px;color:var(--muted)}
+.lv .t{font-family:var(--font-display);font-size:22px;line-height:1.15}
+.lv .s{font-size:13px;color:var(--muted)}
+.lv .st{color:var(--sun);letter-spacing:2px;font-size:18px;min-height:26px}
+.lv .st i{color:var(--line);font-style:normal}
+.note{font-size:13px;color:var(--muted);text-align:center}
+
+/* game */
+.hud{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hud .ttl{font-family:var(--font-display);font-size:22px;flex:1 1 100px;min-width:0}
+.pill{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:2px 12px;font-weight:700;font-size:14px;white-space:nowrap}
+.hud .btn{min-height:38px;padding:4px 12px;font-size:14px}
+.stage{position:relative;border-radius:16px;overflow:hidden;border:3px solid var(--line);background:#CFE9F7;aspect-ratio:640/520}
+canvas{display:block;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+.ctrl{display:flex;gap:8px;flex-wrap:wrap}
+.ctrl .btn{flex:1 1 90px}
+.jump{background:var(--sun);color:#3A2A00;font-size:18px;flex:2 1 160px!important}
+#msg{border-radius:12px;padding:10px 14px;background:var(--info-bg);min-height:64px}
+#msg b{display:block;font-family:var(--font-display);font-weight:400;font-size:18px}
+#msg.good{background:var(--good-bg)} #msg.good b{color:var(--good)}
+#msg.bad{background:var(--bad-bg)} #msg.bad b{color:var(--bad)}
+.dots{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dots span{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);background:var(--card)}
+.dots span.d{background:var(--good);border-color:var(--good)}
+.dots span.c{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.dots em{font-style:normal;font-size:14px;color:var(--muted);margin-inline-start:6px}
+.ov{position:absolute;inset:0;background:rgba(8,28,46,.62);display:flex;align-items:center;justify-content:center;padding:14px}
+.ov[hidden]{display:none}
+.ov.fx{position:fixed;z-index:50;padding-block:max(14px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-bottom,0px))}
+.mv{background:var(--info-bg);border-radius:12px;padding:6px;min-height:120px;display:flex;justify-content:center}
+.sv{width:100%;max-width:340px;height:auto;touch-action:none;color:var(--ink);font-family:var(--font-body)}
+.tap{cursor:pointer}.tap:hover{opacity:.85}
+.mf{min-height:1.6em;font-weight:700;margin:0}
+.mi{font-weight:700}
+.hold{font-size:18px;min-height:56px;user-select:none;-webkit-user-select:none;touch-action:none}
+.bar{height:14px;border-radius:7px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--good)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1 1 90px;background:var(--card);border:2px solid var(--line);border-radius:12px;padding:8px 10px;font-weight:700;min-height:44px}
+.seg button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.seg small{display:block;font-weight:400;font-size:12px;opacity:.9}
+.field{display:flex;flex-direction:column;gap:6px}.field>label{font-weight:800}
+.field input{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);min-height:46px;width:100%}
+.who{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.who .top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.who b{font-family:var(--font-display);font-weight:400;font-size:22px}
+.sec{font-family:var(--font-display);font-size:20px;margin:14px 0 6px}
+.box{background:var(--card);border-radius:16px;padding:12px 14px;max-width:460px;width:100%;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.box h3{font-size:22px}
+.box.bad h3{color:var(--bad)} .box.good h3{color:var(--good)}
+.box p{margin:0}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row .btn{flex:1 1 110px}
+.big{font-size:26px;line-height:1.1;color:var(--sun);letter-spacing:6px;text-align:center}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:15px}
+.stats div{background:var(--info-bg);border-radius:8px;padding:6px 10px}
+
+/* certificate */
+.cert{background:#FFFDF6;color:#12304A;border:3px double #1E7BD8;outline:8px solid #CDE6F7;outline-offset:-14px;border-radius:6px;padding:32px 22px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.cert h2{font-size:clamp(34px,8vw,52px);color:#1E7BD8}
+.cert .big2{font-family:var(--font-display);font-size:clamp(26px,6vw,38px);color:#168A5B}
+.cert input{font:inherit;font-size:24px;font-weight:800;text-align:center;border:0;border-bottom:3px solid #1E7BD8;background:transparent;color:#12304A;width:min(100%,320px);padding:2px}
+.cert p{margin:0;max-width:44ch}
+.cert small{color:#4F6F88}
+</style>
+</head>
+<body>
+<div id="app" dir="rtl" lang="ar">
+  <section id="profile" hidden>
+    <div class="hero">
+      <h1>بطل السكر</h1>
+      <p>قبل ما نبدأ، عرّفنا بنفسك عشان تكون اللعبة لك.</p>
+      <div class="field"><label for="pn">اسمك</label><input id="pn" maxlength="20" autocomplete="off" placeholder="اكتب اسمك"></div>
+      <div class="field"><label for="pa">عمرك</label><input id="pa" type="number" inputmode="numeric" min="1" max="100" placeholder="مثال: 12"></div>
+      <div class="field"><label>أنت</label><div class="seg" id="pg"><button type="button" data-g="m">ولد</button><button type="button" data-g="f">بنت</button></div></div>
+      <div class="field"><label>مستوى اللعب</label><div class="seg" id="pd"></div><small class="note" id="pdn" style="text-align:right"></small></div>
+      <p class="mf" id="perr" style="color:var(--bad);margin:0"></p>
+      <button class="btn" id="pgo" type="button">ابدأ اللعب</button>
+    </div>
+  </section>
+  <section id="menu">
+    <div class="hero">
+      <h1>بطل السكر</h1>
+      <p>لعبة حركية للأطفال والمراهقين تعلّمك التعايش مع مرض السكر: متى تفحص السكر، ومتى تحقن الإنسولين وتأكل، وكيف تتصرف عند الانخفاض والارتفاع وفي الطوارئ.</p>
+      <div class="how">
+        <div><b>الحركة</b>حرّك إصبعك على الشاشة وستمشي الشخصية نحوه</div>
+        <div><b>القفز</b>اضغط «قفز» لتتخطى الأدوات الخاطئة وتلتقط النجوم</div>
+        <div><b>التعلّم</b>اجمع الأداة الصحيحة بالترتيب وخذها للمريض</div>
+        <div><b>المكافأة</b>+20 نقطة لكل خطوة صحيحة، ونجوم وشهادة</div>
+      </div>
+    </div>
+    <div class="who" id="who"></div>
+    <div class="sumbar" style="margin-block:14px 0">
+      <span class="tot" id="tot"></span>
+      <button class="btn alt" id="certBtn">شهادتي</button>
+    </div>
+    <div class="sec">تدريب بيدك</div><div class="levels" id="train"></div>
+    <div class="sec">المراحل</div><div class="levels" id="levels"></div>
+    <p class="note" style="margin-top:14px">اللعبة للتوعية فقط، وخطة العلاج يحددها الطبيب دائمًا.<br>فريق العمل: روين (قائدة الفريق) وديما وريما.</p>
+  </section>
+
+  <section id="game" hidden>
+    <div class="hud">
+      <button class="btn alt" id="back">القائمة</button>
+      <div class="ttl" id="ttl"></div>
+      <span class="pill" id="sc">0</span>
+      <span class="pill" id="tm">0:00</span>
+      <button class="btn alt" id="mute" aria-label="الصوت">صوت</button>
+    </div>
+    <div class="stage" style="margin-top:8px">
+      <canvas id="cv" aria-label="مشهد اللعبة"></canvas>
+      <div class="ov" id="modal" hidden></div>
+      <div class="ov" id="end" hidden></div>
+    </div>
+    <div class="ov fx" id="mini" hidden></div>
+    <div class="ctrl" style="margin-top:8px">
+      <button class="btn alt" id="hint">تلميح (-5)</button>
+      <button class="btn alt" id="drop" hidden>أعد الأداة</button>
+      <button class="btn jump" id="jump">قفز</button>
+    </div>
+    <div id="msg" role="status" aria-live="polite" style="margin-top:8px"></div>
+    <div class="dots" id="dots" style="margin-top:8px"></div>
+  </section>
+
+  <section id="certSec" hidden>
+    <div class="cert">
+      <small>بطل السكر</small>
+      <h2>شهادة تقدير</h2>
+      <p>تشهد لعبة «بطل السكر» بأن</p>
+      <input id="nm" value="البطل" maxlength="24" aria-label="اسمك">
+      <p id="certTxt">أتمّ المواقف الثمانية بنجاح: الصباح والمدرسة والليل والحفلة والمطعم والرحلة والطوارئ وشرح لصديق، وتعلّم متى يفحص السكر ويحقن الإنسولين ويعالج الانخفاض والارتفاع ويتصل بالإسعاف 997.</p>
+      <div class="big2" id="certTitle">بطل التحكم بالسكر</div>
+      <p><b id="certPts"></b> نقطة · <span id="certDate"></span></p>
+      <small>للتوعية فقط، وخطة العلاج يحددها الطبيب دائمًا.<br>روين (قائدة الفريق) · ديما · ريما</small>
+    </div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="certBack">القائمة</button></div>
+  </section>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const W=640,H=520,$=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d');
+const dpr=Math.min(window.devicePixelRatio||1,2);cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+
+/* ---------- storage ---------- */
+let mem={};
+const store={get(){try{const v=localStorage.getItem('batalSukkar');return v?JSON.parse(v):mem}catch(e){return mem}},
+  set(v){mem=v;try{localStorage.setItem('batalSukkar',JSON.stringify(v))}catch(e){}}};
+let SAVE=store.get();SAVE.best=SAVE.best||{};
+
+/* ---------- sound ---------- */
+let AC=null,master=null,muted=false;
+function ctxA(){try{if(!AC){AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.7;master.connect(AC.destination)}if(AC.state==='suspended')AC.resume();return AC}catch(e){return null}}
+function tone(f,t0,d,type,vol,f2){const a=ctxA();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+t0;o.type=type||'sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  g.gain.setValueAtTime(vol||.12,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.03)}
+function noise(t0,d,vol){const a=ctxA();if(!a)return;const n=Math.max(1,Math.floor(a.sampleRate*d)),b=a.createBuffer(1,n,a.sampleRate),x=b.getChannelData(0);for(let i=0;i<n;i++)x[i]=(Math.random()*2-1)*(1-i/n);
+  const s=a.createBufferSource();s.buffer=b;const g=a.createGain();g.gain.value=vol;const f=a.createBiquadFilter();f.type='highpass';f.frequency.value=1500;s.connect(f);f.connect(g);g.connect(master);s.start(a.currentTime+t0)}
+const SFX={pick:()=>tone(560,0,.09),good:()=>{tone(660,0,.12);tone(880,.1,.18)},bad:()=>{tone(220,0,.18,'sawtooth',.09);tone(150,.14,.25,'sawtooth',.09)},
+  star:()=>{tone(988,0,.08);tone(1318,.07,.14)},win:()=>[523,659,784,1046].forEach((f,i)=>tone(f,i*.13,.25)),tick:()=>tone(440,0,.05),jump:()=>tone(440,0,.05),beep:()=>tone(440,0,.05)};
+function snd(k){if(muted)return;try{SFX[k]&&SFX[k]()}catch(e){}}
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>{if(!muted)ctxA()},{passive:true}));
+
+/* ---------- profile & difficulty ---------- */
+const DIFF={
+ easy:{name:'سهل',desc:'الهدف يظهر لك دائمًا، والتلميح مجاني، وخصم الخطأ صغير',pen:2,hint:0,goal:true,labels:'all',dwell:.3,par:30},
+ mid:{name:'متوسط',desc:'التلميح يكلّف 5 نقاط، والخطأ يخصم 5',pen:5,hint:5,goal:false,labels:'all',dwell:.4,par:20},
+ hard:{name:'صعب',desc:'أسماء الأدوات تظهر عند الاقتراب فقط، والتلميح 10 نقاط، والخطأ يخصم 10، والوقت أقصر',pen:10,hint:10,goal:false,labels:'near',dwell:.45,par:12}};
+const prof=()=>SAVE.profile||{name:'البطل',age:12,g:'m',diff:'mid'};
+const D=()=>DIFF[prof().diff]||DIFF.mid;
+const isF=()=>prof().g==='f';
+const fixG=t=>isF()?String(t).replace(/يا بطل(?!ة)/g,'يا بطلة'):t;
+const sugg=a=>a<10?'easy':a<14?'mid':'hard';
+function segDiff(box,cur,on){box.innerHTML='';Object.entries(DIFF).forEach(([k,d])=>{const b=document.createElement('button');b.type='button';b.className=k===cur?'on':'';b.innerHTML='<span></span><small></small>';b.firstChild.textContent=d.name;b.lastChild.textContent=k==='easy'?'للمبتدئين':k==='mid'?'مناسب لأغلب اللاعبين':'للمتمكنين';b.onclick=()=>on(k);box.appendChild(b)})}
+let PF={g:'m',diff:'mid',manual:false};
+function showProfile(){const p=SAVE.profile;PF={g:p?p.g:'m',diff:p?p.diff:'mid',manual:!!p};$('pn').value=p?p.name:'';$('pa').value=p?p.age:'';$('perr').textContent='';drawPF();show('profile')}
+function drawPF(){$('pg').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.g===PF.g));
+  segDiff($('pd'),PF.diff,k=>{PF.diff=k;PF.manual=true;drawPF()});$('pdn').textContent=DIFF[PF.diff].desc+(PF.manual?'':' (مقترح حسب عمرك)')}
+$('pg').querySelectorAll('button').forEach(b=>b.onclick=()=>{PF.g=b.dataset.g;drawPF()});
+$('pa').addEventListener('input',()=>{const a=parseInt($('pa').value,10);if(!PF.manual&&a>=1&&a<=100){PF.diff=sugg(a);drawPF()}});
+$('pgo').onclick=()=>{const name=$('pn').value.trim().slice(0,20),age=parseInt($('pa').value,10);
+  if(!name){$('perr').textContent='اكتب اسمك أولًا.';$('pn').focus();return}
+  if(!(age>=1&&age<=100)){$('perr').textContent='اكتب عمرك بالأرقام (من 1 إلى 100).';$('pa').focus();return}
+  SAVE.profile={name,age,g:PF.g,diff:PF.diff};SAVE.name=name;store.set(SAVE);showMenu()};
+
+/* ---------- content ---------- */
+const NAMES={soap:'صابون',meter:'جهاز الفحص',insulin:'قلم الإنسولين',sharps:'علبة الأدوات الحادة',breakfast:'الفطور',candy:'حلوى',juice:'عصير',
+ snack:'وجبة خفيفة',choco:'شوكولاتة',water:'ماء',lamp:'مصباح',crackers:'كراكرز وحليب',pillow:'وسادة',cake:'كيك',soda:'مشروب غازي',
+ salad:'سلطة',chicken:'دجاج مشوي',rice:'أرز (حصة صغيرة)',fries:'بطاطس مقلية',glucagon:'جلوكاجون',idcard:'بطاقة طبية',ice:'ثلج',
+ phone:'هاتف 997',skipins:'إيقاف الإنسولين'};
+const GEN='ليست هذه الخطوة الآن. فكّر: ماذا يحتاج المريض أولًا؟ (يمكنك استخدام التلميح)';
+const LEVELS=[
+{name:'الصباح',sub:'جهّز نفسك للفطور',scene:'home',
+ story:'صباح جديد ووقت الفطور. سكرك لم يُفحص بعد. جهّز نفسك بالترتيب الصحيح قبل أن تأكل.',
+ patient:{name:'أنت',furn:'table',mood:'ok',x:520,y:320,say:'جاهز للفطور!'},
+ tools:['soap','meter','insulin','sharps','breakfast','candy','juice'],
+ steps:[
+ {tool:'soap',goal:'ابدأ بنظافة اليدين.',done:'غسل اليدين بالماء والصابون يعطي نتيجة فحص أدق ويقلل خطر العدوى في مكان الوخز.'},
+ {tool:'meter',goal:'افحص مستوى السكر بالجهاز.',reading:140,done:'سكرك 140 مجم/دل، وهذا مناسب قبل الفطور. نفحص السكر قبل الحقن وقبل الأكل لنعرف ماذا نفعل حسب خطة الطبيب.'},
+ {tool:'insulin',goal:'احقن الإنسولين حسب خطة الطبيب.',done:'حقنت الجرعة التي حددها الطبيب. الجرعة تتبع خطتك وما ستأكله، ولا نغيّرها من عندنا.'},
+ {tool:'sharps',goal:'تخلّص من الإبرة بأمان.',done:'الإبرة المستعملة تُرمى في علبة الأدوات الحادة فقط، حتى لا تؤذي أحدًا.'},
+ {tool:'breakfast',goal:'كُل فطورك.',done:'تأكل بعد الحقن حسب الخطة حتى لا ينخفض سكرك. أحسنت!',mood:'happy',say:'ما أطيب الفطور!'}],
+ wrong:{candy:'الحلوى ليست جزءًا من الفطور بدون خطة. وهي تُستخدم عند انخفاض السكر فقط.',
+  juice:'العصير يُستخدم عند انخفاض السكر فقط. سكرك الآن طبيعي، فلا تحتاجه.',
+  insulin:'لا نحقن الإنسولين قبل معرفة قراءة السكر. الفحص يأتي أولًا.',
+  breakfast:'لا نأكل قبل الفحص والحقن. الإنسولين يحتاج وقتًا ليعمل مع الوجبة.',
+  meter:'نظّف يديك أولًا. اليد المتسخة أو التي عليها سكر تغيّر نتيجة الفحص.',
+  sharps:'لا توجد إبرة مستعملة بعد. ننتظر حتى تحقن أولًا.'}},
+{name:'المدرسة',sub:'زميلك ينخفض سكره',scene:'school',
+ story:'في حصة الرياضة توقف زميلك فجأة. وجهه شاحب، يتعرق، يرتجف ويقول إنه جائع ودائخ.',
+ patient:{name:'زميلك',furn:'stand',mood:'low',x:520,y:330,say:'أحس بدوخة وجوع…'},
+ tools:['meter','juice','snack','insulin','choco','water'],
+ steps:[
+ {tool:'meter',goal:'قس سكره ولا تخمّن.',reading:62,done:'القراءة 62 مجم/دل، أي أقل من 70. هذا انخفاض في السكر. نقيس ثم نعالج.'},
+ {tool:'juice',goal:'أعطه سكرًا سريعًا.',done:'نصف كوب عصير (نحو 15 جم سكر سريع) يرفع السكر بسرعة. الآن ننتظر 15 دقيقة.',wait:{label:'بعد 15 دقيقة…'},mood:'ok',say:'بدأت أتحسن.'},
+ {tool:'meter',goal:'أعد الفحص بعد الانتظار.',reading:96,done:'96 مجم/دل، عاد السكر للمستوى الطبيعي. لو بقي منخفضًا نكرر السكر السريع.'},
+ {tool:'snack',goal:'أعطه وجبة خفيفة.',done:'وجبة خفيفة فيها نشويات وبروتين تثبّت السكر حتى لا ينخفض مرة ثانية.',mood:'happy',say:'شكرًا يا بطل!'}],
+ wrong:{insulin:'الإنسولين يخفض السكر أكثر. لا نعطيه أبدًا عند الانخفاض.',
+  choco:'الشوكولاتة فيها دهون تبطّئ امتصاص السكر. نحتاج سكرًا سريعًا مثل العصير أو أقراص الجلوكوز.',
+  water:'الماء لا يرفع السكر، والمريض يحتاج سكرًا سريعًا.',
+  snack:'الوجبة الخفيفة مهمة، لكن بعد رفع السكر بسكر سريع وإعادة الفحص.',
+  juice:'قس السكر أولًا للتأكد من أن الأعراض بسبب الانخفاض، ثم عالجه.'}},
+{name:'الليل',sub:'انخفاض أثناء النوم',scene:'night',
+ story:'الساعة الثالثة فجرًا. صديقك النائم عندك يتعرق ويتقلّب ويتكلم كلامًا غير مفهوم. السكر قد ينخفض أثناء النوم دون أن يشعر.',
+ patient:{name:'صديقك',furn:'bed',mood:'sleep',x:500,y:330,say:'zzz… (يتعرق ويتقلّب)'},
+ tools:['lamp','meter','juice','crackers','insulin','pillow'],
+ steps:[
+ {tool:'lamp',goal:'أيقظه برفق وأضئ الغرفة.',done:'أيقظته برفق وأجلسته. إن لم يستجب إطلاقًا فهذه طوارئ، ونتصل بـ 997.',mood:'low',say:'أحس بدوخة…'},
+ {tool:'meter',goal:'افحص سكره.',reading:55,done:'55 مجم/دل، انخفاض ليلي. حتى النائم قد ينخفض سكره دون أن يشعر.'},
+ {tool:'juice',goal:'أعطه سكرًا سريعًا وهو مستيقظ.',done:'يشرب وهو جالس ومستيقظ. لا نعطي أحدًا شيئًا بالفم وهو نائم أو غير واعٍ.',wait:{label:'بعد 15 دقيقة…'},mood:'ok'},
+ {tool:'meter',goal:'أعد الفحص.',reading:90,done:'90 مجم/دل، تحسّن السكر. لكنه قد ينخفض مرة ثانية قبل الصباح.'},
+ {tool:'crackers',goal:'وجبة خفيفة قبل أن يعود للنوم.',done:'كراكرز مع حليب يحميانه من انخفاض ثانٍ أثناء النوم.',mood:'sleep',say:'شكرًا… zzz'}],
+ wrong:{pillow:'لا تتركه ينام ويتجاهل الأعراض. الانخفاض الليلي قد يزداد سوءًا، لازم نفحص ونعالج.',
+  insulin:'الإنسولين يخفض السكر أكثر. ممنوع عند الانخفاض.',
+  juice:'لا تسقه وهو نائم، فقد يختنق. أيقظه أولًا وتأكد أنه واعٍ.',
+  meter:'أيقظه برفق وأضئ الغرفة أولًا، ليكون مستيقظًا ويتعاون معك.',
+  crackers:'الوجبة الخفيفة تأتي بعد رفع السكر وإعادة الفحص.'}},
+{name:'الحفلة',sub:'ارتفاع بعد الحلويات',scene:'party',
+ story:'بعد الحفلة أكل صديقك الكيك وشرب مشروبًا غازيًا. الآن هو عطشان جدًا، يذهب للحمام كثيرًا، ويشعر بالتعب.',
+ patient:{name:'صديقك',furn:'stand',mood:'high',x:520,y:330,say:'عطشان جدًا ومتعب…'},
+ tools:['meter','insulin','sharps','water','juice','cake','soda'],
+ steps:[
+ {tool:'meter',goal:'افحص سكره.',reading:290,done:'290 مجم/دل، ارتفاع في السكر. الحلويات والمشروبات الغازية ترفعه.'},
+ {tool:'insulin',goal:'جرعة التصحيح حسب خطة الطبيب.',done:'جرعة التصحيح يحددها طبيبه في خطته. لا نخترع جرعة ولا نكرر الحقن بلا حساب.'},
+ {tool:'sharps',goal:'تخلّص من الإبرة بأمان.',done:'الإبرة المستعملة في علبة الأدوات الحادة.'},
+ {tool:'water',goal:'أعطه ماءً.',done:'الماء يعوّض السوائل التي فقدها جسمه أثناء الارتفاع. ننتظر ساعتين.',wait:{label:'بعد ساعتين…'},mood:'ok',say:'أحسن بكثير.'},
+ {tool:'meter',goal:'أعد الفحص بعد ساعتين.',reading:165,done:'165 مجم/دل، السكر ينزل. لكن لو ظهر قيء أو ألم بطن أو تنفس سريع، نتصل بالطبيب أو الإسعاف فورًا.',mood:'happy',say:'شكرًا يا بطل!'}],
+ wrong:{juice:'العصير يرفع السكر أكثر. نستخدمه عند الانخفاض فقط.',cake:'الحلويات هي سبب الارتفاع. لا نزيد عليها.',
+  soda:'المشروبات الغازية العادية مليئة بالسكر وترفع السكر أكثر. الماء هو الأفضل.',
+  insulin:'اعرف قراءة السكر أولًا قبل أي حقن.',water:'الماء مفيد، لكن نفحص السكر أولًا ونعالجه حسب الخطة.',
+  sharps:'لا توجد إبرة مستعملة بعد.'}},
+{name:'المطعم',sub:'ساعد ريم في غدائها',scene:'restaurant',
+ story:'أنت مع صديقتك ريم في المطعم. تريد اختيار غداء مناسب. ساعدها بالترتيب الصحيح.',
+ patient:{name:'ريم',furn:'table',girl:true,mood:'ok',x:520,y:320,say:'ماذا آكل اليوم؟'},
+ tools:['meter','insulin','salad','chicken','rice','water','fries','soda','cake'],
+ steps:[
+ {tool:'meter',goal:'افحص سكرها قبل الأكل.',reading:120,done:'120 مجم/دل، مناسب قبل الأكل.'},
+ {tool:'insulin',goal:'جرعة الوجبة حسب خطة الطبيب.',done:'الإنسولين قبل الوجبة يُحسب حسب النشويات في خطة الطبيب. وبعده نرمي الإبرة في علبة الأدوات الحادة.'},
+ {tool:'salad',goal:'ابدأ بالخضار.',done:'الخضار فيها ألياف تبطّئ ارتفاع السكر بعد الأكل.'},
+ {tool:'chicken',goal:'أضف البروتين.',done:'الدجاج المشوي بروتين يشبع ولا يرفع السكر كثيرًا.'},
+ {tool:'rice',goal:'حصة صغيرة من النشويات.',done:'الأرز بكمية محسوبة، وهي الكمية التي حُسبت لها الجرعة. لا نزيد عنها.'},
+ {tool:'water',goal:'اشرب ماءً مع الوجبة.',done:'الماء أفضل مشروب مع الوجبة. غداء متوازن!',mood:'happy',say:'غداء لذيذ ومناسب!'}],
+ wrong:{fries:'البطاطس المقلية نشويات ودهون زائدة وغير محسوبة في الجرعة.',soda:'المشروب الغازي العادي سكر عالٍ يرفع السكر بسرعة.',
+  cake:'الحلى غير محسوب في الجرعة، فيرتفع السكر. نتركه إلا إذا حسبه الطبيب في الخطة.',
+  insulin:'اعرف قراءة السكر قبل الحقن.',salad:GEN,chicken:GEN,rice:'الأرز يأتي بعد الخضار والبروتين، وبكمية محسوبة.',water:GEN}},
+{name:'الرحلة',sub:'جهّز شنطة السفر',scene:'trip',
+ story:'غدًا رحلة مع العائلة. افتح شنطة الرحلة وضع فيها الأغراض بالترتيب: الأهم للسكري أولًا.',
+ patient:{name:'الشنطة',furn:'bag',x:520,y:340},
+ tools:['meter','insulin','juice','snack','glucagon','idcard','sharps','ice'],
+ steps:[
+ {tool:'meter',goal:'جهاز الفحص مع الشرائط.',done:'الفحص أولًا. خذ شرائط زائدة وجهازًا يعمل ببطارية جيدة.'},
+ {tool:'insulin',goal:'الإنسولين في حافظة مناسبة.',done:'نبعده عن الحرارة والشمس المباشرة، ولا نتركه في سيارة حارّة.'},
+ {tool:'juice',goal:'سكر سريع للانخفاض.',done:'عصير أو أقراص جلوكوز تكون قريبة منك دائمًا في السفر.'},
+ {tool:'snack',goal:'وجبة خفيفة.',done:'الطريق قد يتأخر والوجبة قد لا تأتي في وقتها، فنحتاج وجبة خفيفة معنا.'},
+ {tool:'glucagon',goal:'طقم الطوارئ إن وصفه الطبيب.',done:'إن وصفه الطبيب، يعرف أهلك مكانه وكيف يستخدمونه عند فقدان الوعي.'},
+ {tool:'idcard',goal:'بطاقة تعريف طبية وخطة الطبيب.',done:'تساعد المسعفين على معرفة أنك مصاب بالسكري وماذا يفعلون.'},
+ {tool:'sharps',goal:'علبة الأدوات الحادة المحمولة.',done:'شنطتك جاهزة للرحلة!',mood:'happy'}],
+ wrong:{ice:'لا نضع الإنسولين على الثلج مباشرة. التجمّد يتلفه. نستخدم حافظة تبريد مناسبة.'}},
+{name:'الطوارئ',sub:'صديقك فاقد الوعي',scene:'emergency',
+ story:'صديقك سقط على الأرض ولا يستجيب عندما تناديه. حالة طوارئ! تصرّف بسرعة وبأمان.',
+ patient:{name:'صديقك',furn:'floor',mood:'out',x:490,y:360,say:'…'},
+ tools:['phone','glucagon','pillow','meter','juice','insulin','water'],
+ steps:[
+ {tool:'phone',goal:'اطلب المساعدة أولًا.',done:'اتصلت بـ 997 (الهلال الأحمر) وأخبرتهم بمكانكم وأن صديقك مصاب بالسكري وفاقد الوعي.'},
+ {tool:'glucagon',goal:'جلوكاجون إن وصفه الطبيب وتدربت عليه.',done:'الجلوكاجون يرفع السكر سريعًا ويُعطى لفاقد الوعي، حسب خطة طبيبه وبعد التدرّب.'},
+ {tool:'pillow',goal:'ضعه على جنبه بوضع آمن.',done:'على جنبه يتنفس بسهولة ولا يختنق إن تقيأ.',wait:{label:'بعد 10 دقائق…'},mood:'low',say:'أين أنا…؟'},
+ {tool:'meter',goal:'افحص سكره بعد أن استيقظ.',reading:78,done:'78 مجم/دل، ما زال منخفضًا قليلًا.'},
+ {tool:'juice',goal:'الآن وهو واعٍ يمكنه الشرب.',done:'الآن فقط يشرب، لأنه واعٍ ويبتلع. ثم ننتظر الإسعاف ونتابع حالته.',mood:'ok',say:'شكرًا… أنقذتني!'}],
+ wrong:{juice:'لا تضع أي شيء في فم فاقد الوعي. قد يختنق!',water:'لا تعطِ فاقد الوعي أي سائل. قد يدخل إلى الرئتين.',
+  insulin:'الإنسولين يخفض السكر أكثر، وهذا يزيد الخطر.',
+  meter:'الفحص مهم، لكن أولًا نطلب المساعدة. الوقت ثمين.',pillow:'أولًا اطلب المساعدة.'},
+ labels:{pillow:'وضعية الأمان'}},
+{name:'شرح لصديق',sub:'علّم صديقًا جديدًا',scene:'talk',
+ story:'صديقك الجديد ياسر عرف حديثًا أنه مصاب بالسكري ويسألك: ماذا أفعل؟ اشرح له بالترتيب بإعطائه البطاقات الصحيحة.',
+ patient:{name:'ياسر',furn:'stand',mood:'ok',x:520,y:330,say:'ماذا أفعل يا بطل؟'},
+ tools:['meter','insulin','sharps','juice','phone','skipins','candy','cake'],
+ steps:[
+ {tool:'meter',goal:'أول شيء: نفحص السكر.',reading:128,done:'نفحص السكر قبل الوجبات، وعند الأعراض، وحسب خطة الطبيب.'},
+ {tool:'insulin',goal:'الإنسولين حسب خطة الطبيب.',done:'الجرعة يحددها الطبيب. ولا نوقف الإنسولين حتى لو تحسّنا.'},
+ {tool:'sharps',goal:'نرمي الإبر بأمان.',done:'الإبر المستعملة في علبة الأدوات الحادة دائمًا.'},
+ {tool:'juice',goal:'عند الانخفاض: سكر سريع ثم إعادة الفحص.',done:'عصير ثم ننتظر 15 دقيقة ونفحص من جديد.'},
+ {tool:'phone',goal:'وإذا فقد أحد وعيه: نتصل بالإسعاف.',done:'997 فورًا. ولا نعطيه شيئًا بالفم.',mood:'happy',say:'فهمت! شكرًا يا بطل السكر!'}],
+ wrong:{skipins:'خطأ! السكر تحسّن بسبب الإنسولين. إيقافه من نفسك يرفع السكر ويضر صحتك. القرار للطبيب.',
+  candy:'الحلوى ليست «مسموحة بحرية». نستخدم السكر السريع لعلاج الانخفاض فقط.',cake:'الحلويات ترفع السكر، فلا نأكلها بلا حساب.',
+  insulin:'الفحص أولًا.',sharps:GEN,juice:GEN,phone:GEN}}
+];
+LEVELS.forEach(L=>{L.steps.forEach(s=>s.mood=s.mood||null)});
+LEVELS[5].noHands=true;LEVELS[7].noHands=true;
+const TRAIN=[
+{key:'t0',name:'تدريب: فحص السكر',sub:'افحص سكرك بنفسك خطوة بخطوة',scene:'home',story:'تدريب على فحص السكر: اغسل يديك، ثم افحص بنفسك: ركّب الشريط، اختر مكان الوخز، اوخز، والمس القطرة بالشريط.',
+ patient:{name:'أنت',furn:'table',mood:'ok',x:520,y:320,say:'لنفحص السكر!'},tools:['soap','meter','insulin','candy'],
+ steps:[{tool:'soap',goal:'ابدأ بنظافة اليدين.',done:'يدان نظيفتان تعطيان نتيجة أدق.'},{tool:'meter',goal:'افحص سكرك بنفسك.',reading:118,done:'أتممت الفحص بنفسك. أحسنت!',mood:'happy'}],
+ wrong:{insulin:'لا نحقن قبل معرفة قراءة السكر.',candy:'الحلوى ليست جزءًا من الفحص.'}},
+{key:'t1',name:'تدريب: الحقن',sub:'اضبط الجرعة واحقن بنفسك',scene:'home',story:'تدريب على حقن الإنسولين بالقلم: اضبط الجرعة، ركّب إبرة جديدة، اختر مكان الحقن، واحقن بنفسك. الجرعات هنا أمثلة فقط، والجرعة الحقيقية يحددها الطبيب.',
+ patient:{name:'أنت',furn:'table',mood:'ok',x:520,y:320,say:'جاهز للحقن!'},tools:['meter','insulin','sharps','juice'],
+ steps:[{tool:'meter',goal:'افحص السكر قبل الحقن.',reading:150,done:'القراءة 150 مجم/دل. الآن نحقن حسب الخطة.'},{tool:'insulin',goal:'احقن بنفسك حسب الخطة.',done:'حقنت بنفسك بطريقة صحيحة.'},{tool:'sharps',goal:'تخلّص من الإبرة بأمان.',done:'الإبرة في علبة الأدوات الحادة.',mood:'happy'}],
+ wrong:{juice:'العصير للانخفاض فقط.'}}
+];
+
+/* ---------- drawing helpers ---------- */
+let T=0;
+const PI=Math.PI;
+function rr(c,x,y,w,h,r,f,s){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();
+  if(f){c.fillStyle=f;c.fill()}if(s){c.strokeStyle=s;c.lineWidth=2;c.stroke()}}
+function circ(c,x,y,r,f,s){c.beginPath();c.arc(x,y,r,0,PI*2);if(f){c.fillStyle=f;c.fill()}if(s){c.strokeStyle=s;c.lineWidth=2;c.stroke()}}
+function poly(c,pts,f,s){c.beginPath();pts.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]));c.closePath();if(f){c.fillStyle=f;c.fill()}if(s){c.strokeStyle=s;c.lineWidth=2;c.stroke()}}
+function star(c,x,y,r,f){const p=[];for(let i=0;i<10;i++){const a=-PI/2+i*PI/5,rad=i%2?r*.45:r;p.push([x+Math.cos(a)*rad,y+Math.sin(a)*rad])}poly(c,p,f,'#C98A00')}
+function line(c,x1,y1,x2,y2,col,w){c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.strokeStyle=col;c.lineWidth=w||2;c.lineCap='round';c.stroke()}
+function txt(c,t,x,y,size,col,w,align){c.font=(w||700)+' '+size+'px Tajawal,system-ui,sans-serif';c.fillStyle=col;c.textAlign=align||'center';c.textBaseline='middle';c.direction='rtl';c.fillText(t,x,y)}
+
+/* ---------- item icons (drawn in code) ---------- */
+const ICON={
+meter(c){rr(c,-13,-16,26,34,6,'#fff','#1E7BD8');rr(c,-9,-11,18,11,2,'#8FE3B0');circ(c,0,9,4,'#1E7BD8');rr(c,-3,-26,6,11,1,'#fff','#9AA');rr(c,-3,-26,6,3,1,'#E5484D')},
+soap(c){rr(c,-9,-4,18,22,4,'#9ED8F5','#4AA3D8');rr(c,-3,-12,6,9,2,'#4AA3D8');rr(c,-3,-14,14,4,2,'#4AA3D8');circ(c,14,-8,4,'rgba(255,255,255,.9)','#9ED8F5');circ(c,18,-17,3,'rgba(255,255,255,.9)','#9ED8F5')},
+insulin(c){c.rotate(-.5);rr(c,-22,-6,36,12,5,'#fff','#1E7BD8');rr(c,-22,-6,12,12,5,'#1E7BD8');rr(c,-4,-3,10,6,1,'#CFE4F7');rr(c,14,-3,8,6,2,'#334');line(c,22,0,29,0,'#556',2)},
+sharps(c){rr(c,-14,-9,28,27,4,'#F5C842','#B8860B');rr(c,-16,-16,32,8,3,'#E5484D');rr(c,-6,-14,12,3,1,'#400');poly(c,[[0,-4],[8,10],[-8,10]],'#fff','#B8860B');txt(c,'!',0,5,10,'#7A5600',800)},
+juice(c){rr(c,-10,-12,20,30,3,'#FF9F43','#D9731C');poly(c,[[-10,-12],[10,-12],[0,-18]],'#FFC27A','#D9731C');line(c,3,-16,9,-28,'#E5484D',3);rr(c,-10,0,20,9,0,'#fff');txt(c,'عصير',0,5,8,'#D9731C',800)},
+snack(c){rr(c,-16,-4,32,9,3,'#E8B86B','#B98339');rr(c,-15,-9,30,6,2,'#6CC070');rr(c,-14,-14,28,6,2,'#F2A0A0');rr(c,-16,-22,32,9,4,'#E8B86B','#B98339')},
+crackers(c){rr(c,-20,-8,19,19,2,'#E9C98A','#B98339');[[-15,-3],[-8,-3],[-15,5],[-8,5]].forEach(p=>circ(c,p[0],p[1],1.5,'#B98339'));rr(c,3,-14,15,28,3,'#fff','#8CC8EA');rr(c,5,-4,11,16,1,'#EAF6FD')},
+breakfast(c){circ(c,0,0,19,'#fff','#B8C8D8');c.beginPath();c.ellipse(5,2,9,7,0,0,PI*2);c.fillStyle='#fff';c.fill();c.strokeStyle='#CCD';c.stroke();circ(c,5,2,3.5,'#FFC83D');rr(c,-14,-9,10,16,2,'#E0A458','#B98339')},
+candy(c){circ(c,0,0,10,'#FF6FA5','#C93A73');poly(c,[[-10,0],[-21,-8],[-21,8]],'#FF9CC1');poly(c,[[10,0],[21,-8],[21,8]],'#FF9CC1');line(c,-5,-6,5,6,'#fff',2)},
+water(c){rr(c,-7,-7,14,25,4,'#BFE6FA','#5BB1DD');rr(c,-4,-15,8,8,2,'#5BB1DD');line(c,-5,4,5,4,'#fff',2)},
+phone(c){rr(c,-12,-20,24,40,5,'#233','#111');rr(c,-9,-15,18,26,2,'#E5484D');txt(c,'997',0,-2,9,'#fff',800);circ(c,0,15,2,'#667')},
+glucagon(c){rr(c,-17,-13,34,26,4,'#E5484D','#A22');rr(c,-3,-9,6,18,1,'#fff');rr(c,-9,-3,18,6,1,'#fff')},
+lamp(c){circ(c,0,-6,26,'rgba(255,224,130,.28)');rr(c,-9,12,18,5,2,'#556');rr(c,-2,0,4,13,1,'#556');poly(c,[[-10,0],[10,0],[16,-18],[-16,-18]],'#FFD166','#C99A1B')},
+pillow(c){rr(c,-19,-12,38,26,11,'#fff','#8CC8EA');circ(c,-8,0,2,'#CFE8F7');circ(c,8,0,2,'#CFE8F7');circ(c,0,-5,2,'#CFE8F7')},
+choco(c){rr(c,-15,-11,30,22,3,'#7B4A2D','#4B2A15');line(c,-5,-11,-5,11,'#A06A44',1.5);line(c,5,-11,5,11,'#A06A44',1.5);line(c,-15,0,15,0,'#A06A44',1.5)},
+cake(c){rr(c,-17,-3,34,17,3,'#FFC1D6','#D97A9C');rr(c,-17,-8,34,7,3,'#fff','#D97A9C');circ(c,6,-12,4,'#E5484D')},
+soda(c){rr(c,-9,-16,18,32,4,'#E5484D','#A22');rr(c,-9,-5,18,9,0,'#fff');rr(c,-6,-19,12,4,1,'#B9BEC4')},
+salad(c){c.beginPath();c.arc(0,0,19,0,PI);c.closePath();c.fillStyle='#fff';c.fill();c.strokeStyle='#B8C8D8';c.lineWidth=2;c.stroke();circ(c,-8,-3,7,'#5BC26B');circ(c,3,-7,8,'#3FAE57');circ(c,11,-2,6,'#8AD35B');circ(c,-1,-9,3,'#E5484D')},
+chicken(c){c.rotate(.6);circ(c,-5,-4,14,'#C97B3A','#8C4F1B');rr(c,6,-2,18,6,3,'#fff','#CCC')},
+rice(c){c.beginPath();c.arc(0,2,19,0,PI);c.closePath();c.fillStyle='#E8EEF5';c.fill();c.strokeStyle='#B8C8D8';c.lineWidth=2;c.stroke();c.beginPath();c.arc(0,2,14,PI,0);c.fillStyle='#fff';c.fill()},
+fries(c){rr(c,-12,-4,24,22,3,'#E5484D','#A22');[-8,-3,2,7].forEach((x,i)=>rr(c,x,-16+i%2*3,4,16,1,'#FFD166'))},
+idcard(c){rr(c,-19,-13,38,26,3,'#fff','#1E7BD8');rr(c,-3,-8,6,14,1,'#E5484D');rr(c,-7,-4,14,6,1,'#E5484D');line(c,-17,10,17,10,'#9BB',2)},
+ice(c){rr(c,-14,-14,28,28,5,'#CFF1FF','#7BC8EA');line(c,-6,-8,0,-2,'#fff',3);line(c,4,6,8,2,'#fff',2)},
+skipins(c){c.save();c.rotate(-.5);rr(c,-20,-5,34,10,4,'#fff','#1E7BD8');rr(c,-20,-5,11,10,4,'#1E7BD8');c.restore();circ(c,0,0,20,null,'#E5484D');c.lineWidth=4;line(c,-14,-14,14,14,'#E5484D',4)}
+};
+function drawItem(c,id,x,y,s,label,bob){c.save();c.translate(x,y+(bob?Math.sin(T*3+x)*2:0));c.scale(s,s);ICON[id](c);c.restore();
+  if(label){c.font='700 12px Tajawal,system-ui,sans-serif';const w=c.measureText(label).width+12;rr(c,x-w/2,y+24*s,w,17,8,'rgba(255,255,255,.92)');txt(c,label,x,y+32.5*s,12,'#12304A',700)}}
+
+/* ---------- characters ---------- */
+function drawKid(c,x,y,o){
+  const mood=o.mood||'ok',sw=o.moving?Math.sin(o.ph*1)*5:0;
+  c.save();c.translate(x,y);
+  if(o.lie){c.translate(0,-2);c.rotate(-PI/2)}
+  else if(mood==='low'||o.shake){c.translate(Math.sin(T*35)*1.1,0)}
+  if(o.face===-1&&!o.lie)c.scale(-1,1);
+  const skin=o.skin||'#EDB88F',pale=(mood==='low'||mood==='out');
+  if(o.girl){rr(c,-17,-72,34,38,14,o.hair||'#3B2416')}
+  rr(c,-9+sw,-19,8,19,3,o.pants||'#27406B');rr(c,1-sw,-19,8,19,3,o.pants||'#27406B');
+  rr(c,-11+sw,-3,11,5,2,'#222');rr(c,0-sw,-3,11,5,2,'#222');
+  const armUp=o.carry?1:0;
+  if(armUp){rr(c,-21,-58,7,24,3,skin);rr(c,14,-58,7,24,3,skin)}
+  else{rr(c,-20,-43+sw*.4,7,22,3,skin);rr(c,13,-43-sw*.4,7,22,3,skin)}
+  rr(c,-13,-45,26,29,8,o.shirt||'#1E7BD8');
+  if(o.badge){star(c,0,-31,6,'#FFD23F')}
+  circ(c,0,-58,14,skin);
+  if(pale){circ(c,0,-58,14,'rgba(255,255,255,.4)')}
+  c.beginPath();c.arc(0,-61,14.6,PI*1.02,PI*1.98);c.fillStyle=o.hair||'#2B1B12';c.fill();
+  if(!o.girl){rr(c,-14,-66,28,6,3,o.hair||'#2B1B12')}
+  const ec='#222';
+  if(mood==='sleep'){[-5,5].forEach(ex=>{c.beginPath();c.arc(ex,-58,3,0,PI);c.strokeStyle=ec;c.lineWidth=1.8;c.stroke()});
+    c.beginPath();c.arc(0,-51,3,0,PI);c.stroke();}
+  else if(mood==='out'){[-5,5].forEach(ex=>line(c,ex-3,-58,ex+3,-58,ec,2));circ(c,0,-51,2.5,'#7A3B3B')}
+  else if(mood==='high'){[-5,5].forEach(ex=>{circ(c,ex,-57,3,'#fff');line(c,ex-3,-59,ex+3,-59,ec,2.5)});circ(c,-9,-52,3,'rgba(255,100,100,.55)');circ(c,9,-52,3,'rgba(255,100,100,.55)');line(c,-3,-50,3,-50,ec,2)}
+  else{[-5,5].forEach(ex=>circ(c,ex,-58,2,ec));
+    if(mood==='low'){line(c,-8,-64,-3,-62,ec,1.8);line(c,8,-64,3,-62,ec,1.8);c.beginPath();c.moveTo(-4,-50);c.quadraticCurveTo(0,-53,4,-50);c.strokeStyle=ec;c.lineWidth=1.8;c.stroke()}
+    else{c.beginPath();c.arc(0,-53,mood==='happy'?5:3.5,.1*PI,.9*PI);c.strokeStyle=ec;c.lineWidth=1.8;c.stroke();if(mood==='happy'){circ(c,-9,-53,2.5,'rgba(255,130,130,.5)');circ(c,9,-53,2.5,'rgba(255,130,130,.5)')}}}
+  if(mood==='low'){[[-17,-66],[17,-62]].forEach((p,i)=>{const dy=((T*20+i*9)%8);c.beginPath();c.arc(p[0],p[1]+dy,2.4,0,PI*2);c.fillStyle='#6EC1F2';c.fill()})}
+  c.restore();
+  if(mood==='sleep'){txt(c,'Z',x+(o.lie?-6:12),y-(o.lie?44:76)-Math.sin(T*2)*3,14,'#BFD7FF',800);txt(c,'z',x+(o.lie?4:20),y-(o.lie?52:86)-Math.sin(T*2+1)*3,11,'#BFD7FF',800)}
+  if(mood==='happy'){star(c,x-22,y-82+Math.sin(T*4)*2,5,'#FFD23F');star(c,x+22,y-76+Math.sin(T*4+2)*2,4,'#FFD23F')}
+}
+
+/* ---------- scenes ---------- */
+function floorLines(c,col,gap){for(let y=230;y<H;y+=gap)line(c,0,y,W,y,col,1)}
+function drawScene(sc,lit){
+  const c=ctx;
+  const sky=(a,b)=>{const g=c.createLinearGradient(0,0,0,230);g.addColorStop(0,a);g.addColorStop(1,b);c.fillStyle=g;c.fillRect(0,0,W,230)};
+  const flo=(a,b)=>{const g=c.createLinearGradient(0,215,0,H);g.addColorStop(0,a);g.addColorStop(1,b);c.fillStyle=g;c.fillRect(0,215,W,H-215)};
+  if(sc==='home'){sky('#CFE9F7','#E8F5FC');flo('#F3DDBB','#E6C99B');floorLines(c,'rgba(150,100,40,.18)',34);
+    rr(c,40,28,150,110,8,'#BFE3F8','#7FB8DC');line(c,115,28,115,138,'#7FB8DC',3);line(c,40,83,190,83,'#7FB8DC',3);circ(c,150,60,14,'#FFD166');
+    rr(c,260,60,150,16,3,'#fff','#B9D4E6');rr(c,278,36,22,24,3,'#F2A0A0');rr(c,310,40,22,20,3,'#8CD3A5');rr(c,342,34,26,26,3,'#FFD166');
+    rr(c,450,40,150,120,6,'#fff','#B9D4E6');rr(c,462,54,60,40,3,'#CFE9F7');txt(c,'خطة الطبيب',560,76,13,'#2B6591',700);txt(c,'فحص · حقن · أكل',525,128,13,'#4F6F88',700)}
+  else if(sc==='school'){sky('#BFE0F5','#E4F3FC');flo('#EDBF77','#D99F4F');floorLines(c,'rgba(120,70,10,.18)',30);
+    rr(c,0,0,W,26,0,'#1E7BD8');txt(c,'مدرستنا تحب الرياضة',320,13,14,'#fff',800);
+    rr(c,420,60,120,76,4,'#fff','#8AA');rr(c,455,92,50,30,2,null,'#E5484D');line(c,480,136,480,215,'#7C8794',6);
+    [60,150,240].forEach(x=>circ(c,x,150,22,'#FF9F43','#B95E0E'));circ(c,60,52,14,'#FFD166');
+    c.strokeStyle='rgba(255,255,255,.8)';c.lineWidth=3;c.strokeRect(20,250,600,240);circ(c,320,370,50,null,'rgba(255,255,255,.8)')}
+  else if(sc==='night'){const g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,'#1B2A52');g.addColorStop(1,'#26396A');c.fillStyle=g;c.fillRect(0,0,W,H);
+    c.fillStyle='#2A3C6E';c.fillRect(0,215,W,H-215);floorLines(c,'rgba(255,255,255,.07)',34);
+    rr(c,60,30,140,120,8,'#0F1B3C','#6C86C9');circ(c,130,70,22,'#FFF3C4');circ(c,140,64,20,'#0F1B3C');
+    [[80,50],[170,45],[90,110],[180,120],[150,100]].forEach(p=>star(c,p[0],p[1],3,'#fff'));
+    rr(c,280,50,100,70,4,'#3A4F8C','#6C86C9');txt(c,'3:00',330,85,26,'#9FD0FF',800)}
+  else if(sc==='party'){sky('#DCE6FA','#F1ECFA');flo('#F6E5EF','#EBCFE0');floorLines(c,'rgba(180,100,150,.15)',34);
+    line(c,0,30,W,60,'#B07CC6',2);['#E5484D','#FFD166','#5BC26B','#1E7BD8','#FF6FA5','#9B59D0'].forEach((col,i)=>{const x=30+i*108,y=32+(x/W)*30;poly(c,[[x-12,y],[x+12,y],[x,y+26]],col)});
+    [[90,110,'#E5484D'],[200,95,'#FFD166'],[430,100,'#5BC26B'],[560,115,'#1E7BD8']].forEach(b=>{c.beginPath();c.ellipse(b[0],b[1],19,24,0,0,PI*2);c.fillStyle=b[2];c.fill();line(c,b[0],b[1]+24,b[0]+4,b[1]+80,'#8899AA',1.5)});
+    txt(c,'حفلة!',320,100,40,'#9B59D0',800)}
+  else if(sc==='restaurant'){sky('#D2EBE6','#E9F6F3');flo('#F4F1E6','#E6E1CF');
+    for(let x=0;x<W;x+=40)for(let y=215+((x/40)%2)*40;y<H;y+=80)rr(c,x,y,40,40,0,'rgba(120,150,140,.17)');
+    rr(c,40,24,200,100,6,'#2E4A44','#8A6A3C');txt(c,'قائمة اليوم',140,48,16,'#fff',800);txt(c,'مشويات · سلطة · أرز',140,76,13,'#BFE3D6',700);txt(c,'ماء · عصير · حلى',140,100,13,'#BFE3D6',700);
+    [330,450,570].forEach(x=>{line(c,x,0,x,50,'#7C8794',2);poly(c,[[x-22,50],[x+22,50],[x+12,26],[x-12,26]],'#FFD166','#C99A1B');circ(c,x,56,24,'rgba(255,224,130,.22)')})}
+  else if(sc==='trip'){sky('#8ECBF2','#E1F3FD');c.fillStyle='#B5DDB4';c.beginPath();c.moveTo(0,200);c.quadraticCurveTo(160,110,320,200);c.quadraticCurveTo(480,130,W,200);c.lineTo(W,230);c.lineTo(0,230);c.fill();
+    [[90,50],[330,40],[520,70]].forEach(p=>{circ(c,p[0],p[1],14,'#fff');circ(c,p[0]+16,p[1]+4,11,'#fff');circ(c,p[0]-16,p[1]+4,11,'#fff')});circ(c,570,40,20,'#FFD166');
+    flo('#8FA3B3','#76899A');line(c,0,300,W,300,'rgba(255,255,255,.5)',3);
+    rr(c,40,150,160,52,12,'#E5484D','#A22');rr(c,60,132,100,28,8,'#BFE3F8','#7FB8DC');circ(c,70,206,16,'#333');circ(c,170,206,16,'#333');txt(c,'رحلة',120,178,16,'#fff',800)}
+  else if(sc==='emergency'){sky('#A9D5F0','#DCEFFB');flo('#7FB77E','#659F63');c.fillStyle='#B9C1C9';c.fillRect(0,215,W,60);line(c,0,245,W,245,'rgba(255,255,255,.7)',3);
+    [60,200,360,560].forEach((x,i)=>{rr(c,x-6,100-(i%2)*10,12,120,3,'#8A5A32');circ(c,x,92-(i%2)*10,40,'#4FA55A');circ(c,x-22,110-(i%2)*10,26,'#43944E')});
+    const on=Math.floor(T*3)%2;circ(c,40,30,18,on?'rgba(229,72,77,.65)':'rgba(30,123,216,.65)');circ(c,W-40,30,18,on?'rgba(30,123,216,.65)':'rgba(229,72,77,.65)')}
+  else if(sc==='talk'){sky('#BFE3F6','#E3F4FC');flo('#9AD18F','#7EBB78');
+    [80,260,580].forEach((x,i)=>{rr(c,x-7,96,14,120,3,'#8A5A32');circ(c,x,84,46,'#58B063');circ(c,x-26,110,28,'#4CA157')});
+    rr(c,330,170,140,12,3,'#B07A45');rr(c,340,182,10,30,2,'#7A5230');rr(c,450,182,10,30,2,'#7A5230');rr(c,330,140,140,14,3,'#B07A45');
+    circ(c,560,40,20,'#FFD166')}
+}
+function drawPatient(L,mood,carryCount){
+  const c=ctx,p=L.patient,x=p.x,y=p.y;
+  const kid=(o)=>drawKid(c,x,y,Object.assign({mood,girl:p.girl,hair:p.girl?'#3B2416':'#4B3020',shirt:p.girl?'#F27BA5':'#4CC38A',pants:p.girl?'#7B5EA7':'#5A6B8C',shake:mood==='low'},o||{}));
+  if(p.furn==='table'){
+    if(L.scene==='home')drawKid(c,x,y,{mood,girl:isF(),shirt:'#6DB5F0',pants:'#27406B',hair:isF()?'#3B2416':'#2B1B12',badge:true});else kid();
+    rr(c,x-62,y-26,124,14,5,'#D9A066','#9A6A36');rr(c,x-52,y-12,10,42,2,'#9A6A36');rr(c,x+42,y-12,10,42,2,'#9A6A36');
+    if(L.scene==='home'){circ(c,x-18,y-32,12,'#fff','#B8C8D8')}
+  }
+  else if(p.furn==='bed'){rr(c,x-100,y-28,200,60,8,'#7C5C3A');rr(c,x-94,y-36,188,26,10,'#E7F0FA');rr(c,x-98,y-8,0,0,0);
+    rr(c,x-92,y-34,38,18,8,'#fff');drawKid(c,x+36,y-28,{mood,lie:true,shirt:'#9ED3C4',pants:'#6C86C9',hair:'#4B3020',shake:mood==='low'});
+    rr(c,x-30,y-30,110,34,10,'rgba(120,160,230,.9)');rr(c,x-96,y+26,10,16,2,'#5E4429');rr(c,x+86,y+26,10,16,2,'#5E4429')}
+  else if(p.furn==='floor'){drawKid(c,x+36,y,{mood,lie:true,shirt:'#4CC38A',pants:'#5A6B8C',hair:'#4B3020'})}
+  else if(p.furn==='bag'){
+    L.steps.slice(0,carryCount).forEach((st,i)=>{c.save();c.translate(x-38+i*13,y-58-(i%2)*10);c.scale(.8,.8);ICON[st.tool](c);c.restore()});
+    rr(c,x-54,y-52,108,84,18,'#2E8B6E','#1C5E49');rr(c,x-54,y-52,108,16,8,'#247560','#1C5E49');rr(c,x-36,y-6,72,28,8,'#3AA583','#1C5E49');line(c,x-20,y-6,x+20,y-6,'#1C5E49',2);
+    txt(c,'شنطة الرحلة',x,y+48,13,'#12304A',800)}
+  else kid();
+}
+
+/* ---------- game state ---------- */
+let G=null,P=null,ptr=null,keys={},jumpReq=false,last=0,running=false;
+const SLOTS=[];[70,170,270,370].forEach(x=>[290,380,470].forEach(y=>SLOTS.push([x,y])));
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function shuffle(arr,r){for(let i=arr.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
+const nl=n=>String(n);
+function fmtT(s){s=Math.floor(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+
+function show(id){['profile','menu','game','certSec'].forEach(s=>$(s).hidden=s!==id);window.scrollTo(0,0)}
+function setMsg(kind,title,text){const m=$('msg');m.className=kind||'';m.innerHTML='<b></b><span></span>';m.firstChild.textContent=title;m.lastChild.textContent=fixG(text)}
+function goalLine(){if(!D().goal||!G||G.step>=G.L.steps.length)return;const m=$('msg');m.lastChild.textContent+='\n\nالمطلوب الآن: '+G.L.steps[G.step].goal;m.lastChild.style.whiteSpace='pre-line'}
+function renderDots(){const d=$('dots');d.innerHTML='';G.L.steps.forEach((s,i)=>{const e=document.createElement('span');e.className=i<G.step?'d':i===G.step?'c':'';d.appendChild(e)});
+  const em=document.createElement('em');em.textContent=G.step<G.L.steps.length?`الخطوة ${G.step+1} من ${G.L.steps.length}`:'اكتملت الخطوات';d.appendChild(em)}
+function updHud(){$('sc').textContent='النقاط '+Math.max(0,G.score);$('tm').textContent=fmtT(G.t)}
+
+function startLevel(i){
+  const tr=typeof i==='object',L=tr?i:LEVELS[i],r=rng(tr?5:i*97+13);
+  const sl=shuffle(SLOTS.slice(),r);
+  G={i,train:tr,L,step:0,score:0,mist:0,hints:0,starsGot:0,t:0,carry:null,mood:L.patient.mood,over:false,modal:false,wait:null,reading:null,bubble:null,finishIn:0,grace:0,
+     items:L.tools.map((id,k)=>({id,x:sl[k][0],y:sl[k][1]})),stars:[]};
+  const mids=shuffle([[120,330],[220,335],[320,335],[120,425],[220,425],[320,425]],r).slice(0,3);
+  G.stars=mids.map(p=>({x:p[0],y:p[1],got:false}));
+  P={x:330,y:495,z:0,vz:0,face:1,ph:0,moving:false};
+  $('ttl').textContent=tr?L.name:`${i+1}. ${L.name}`;
+  show('game');$('end').hidden=true;$('modal').hidden=true;$('drop').hidden=true;
+  G.bubble={text:L.patient.say||'',until:3};
+  $('hint').textContent=D().hint?`تلميح (-${D().hint})`:'تلميح (مجاني)';
+  setMsg('','الموقف',L.story);goalLine();renderDots();updHud();
+  openModal('intro',tr?L.name:`المرحلة ${i+1}: ${L.name}`,`أهلًا ${prof().name}! مستوى اللعب: ${D().name}.\n\n`+L.story+'\n\nحرّك إصبعك لتمشي الشخصية. قف عند الأداة لحظة لتحملها، ثم خذها للمريض. استخدم «قفز» لتتخطى الأدوات الخاطئة.',[['ابدأ',closeModal]]);
+  if(!running){running=true;last=performance.now();requestAnimationFrame(loop)}
+}
+function openModal(kind,title,text,btns){
+  G.modal=true;const m=$('modal');m.innerHTML='';const b=document.createElement('div');b.className='box '+(kind==='bad'?'bad':kind==='good'?'good':'');
+  b.innerHTML='<h3></h3>';b.firstChild.textContent=title;fixG(text).split('\n\n').forEach(t=>{const p=document.createElement('p');p.textContent=t;b.appendChild(p)});
+  const row=document.createElement('div');row.className='row';btns.forEach(([l,f,alt])=>{const x=document.createElement('button');x.className='btn'+(alt?' alt':'');x.textContent=l;x.onclick=f;row.appendChild(x)});b.appendChild(row);m.appendChild(b);m.hidden=false;
+  setTimeout(()=>{const f=row.querySelector('button');if(f)f.focus()},30)}
+function closeModal(){G.modal=false;G.grace=1;$('modal').hidden=true;ptr=null}
+
+function toolName(id){return (G.L.labels&&G.L.labels[id])||NAMES[id]}
+function onPick(it){
+  const cur=G.L.steps[G.step];
+  if(it.id===cur.tool){G.carry=it.id;snd('pick');$('drop').hidden=false;setMsg('','معك: '+toolName(it.id),'خذ الأداة إلى '+(G.L.patient.furn==='bag'?'الشنطة.':G.L.patient.name==='أنت'?'نفسك.':G.L.patient.name+'.'))}
+  else{G.mist++;G.score=Math.max(0,G.score-D().pen);snd('bad');updHud();
+    const m=(G.L.wrong&&G.L.wrong[it.id])||GEN;
+    setMsg('bad','ليست الأداة المناسبة الآن',m);
+    const ax=P.x-it.x,ay=P.y-it.y,d=Math.hypot(ax,ay)||1;P.x=Math.max(28,Math.min(612,it.x+ax/d*70));P.y=Math.max(245,Math.min(500,it.y+ay/d*70));
+    if(Math.hypot(P.x-it.x,P.y-it.y)<45)P.x=it.x+(it.x<320?70:-70);
+    openModal('bad','أداة خاطئة: '+toolName(it.id),m,[['فهمت',closeModal]])}
+}
+function applyStep(){
+  const s=G.L.steps[G.step];G.carry=null;$('drop').hidden=true;G.score+=20;G.mood=s.wait?G.mood:(s.mood||G.mood);G.step++;
+  snd('good');setMsg('good','أحسنت! +20 نقطة',s.done);goalLine();
+  if(s.say)G.bubble={text:s.say,until:3.2};
+  if(s.reading){const r=s.reading,low=r<70,hi=r>180;G.reading={v:r,col:low?'#E5484D':hi?'#F59F00':'#2FB36E',until:2.6,txt:low?'منخفض':hi?'مرتفع':'مناسب'}}
+  const last=G.step>=G.L.steps.length;
+  if(s.wait){G.wait={left:1.9,label:s.wait.label,mood:s.mood||G.mood,fin:last}}
+  else if(last)G.finishIn=1.6;
+  renderDots();updHud();
+}
+function finish(){
+  G.over=true;const n=G.L.steps.length,t=G.t;
+  const timeBonus=t<=n*D().par?10:0;let sc=n*20+G.starsGot*5+timeBonus-G.mist*D().pen-G.hints*D().hint;sc=Math.max(0,sc);
+  const df=prof().diff,stars=(df==='easy'?G.mist<=1:df==='hard'?(G.mist===0&&G.hints===0):(G.mist===0&&G.hints<=1))?3:(G.mist<=2?2:1);
+  const key=G.train?G.L.key:G.i;const prev=SAVE.best[key];if(!prev||sc>prev.score)SAVE.best[key]={score:sc,stars:Math.max(stars,prev?prev.stars:0),time:t};
+  else prev.stars=Math.max(prev.stars,stars);store.set(SAVE);snd('win');
+  const e=$('end');e.innerHTML='';const b=document.createElement('div');b.className='box good';
+  const all=LEVELS.every((_,k)=>SAVE.best[k]);
+  b.innerHTML=`<h3>أنهيت مرحلة ${G.L.name}</h3><div class="big">${'★'.repeat(stars)}${'☆'.repeat(3-stars)}</div>
+  <div class="stats"><div>النقاط: <b>${sc}</b></div><div>الوقت: <b>${fmtT(t)}</b></div><div>الأخطاء: <b>${G.mist}</b></div><div>نجوم التقطتها: <b>${G.starsGot}</b></div></div>
+  <p>${stars===3?'ممتاز! بدون أخطاء تقريبًا.':stars===2?'جيد جدًا! حاول مرة ثانية بدون أخطاء لتحصل على 3 نجوم.':'أحسنت. أعد المرحلة لتتعلم من الأخطاء وتحصل على نجوم أكثر.'}</p>`;
+  const row=document.createElement('div');row.className='row';
+  const add=(l,f,alt)=>{const x=document.createElement('button');x.className='btn'+(alt?' alt':'');x.textContent=l;x.onclick=f;row.appendChild(x)};
+  if(!G.train&&G.i<LEVELS.length-1)add('المرحلة التالية',()=>startLevel(G.i+1));
+  else if(!G.train&&all)add('احصل على شهادتك',()=>showCert());
+  add('إعادة',()=>startLevel(G.i),true);add('القائمة',()=>showMenu(),true);
+  b.appendChild(row);e.appendChild(b);e.hidden=false;
+}
+
+
+/* ---------- hands-on mini games ---------- */
+const HAND=s=>!G.L.noHands&&(s.tool==='meter'||s.tool==='insulin');
+function beginApply(){const s=G.L.steps[G.step];if(!HAND(s)){applyStep();return}
+  G.modal=true;ptr=null;
+  const fin=()=>{$('mini').hidden=true;G.modal=false;G.grace=.8;applyStep()};
+  if(s.tool==='meter')runMeasure(s.reading||110,fin);else runInject(fin)}
+function miniBox(title){const m=$('mini');m.innerHTML='';const b=document.createElement('div');b.className='box';
+  b.innerHTML='<h3></h3><p class="mi"></p><div class="mv"></div><p class="mf"></p><div class="row mb"></div>';b.firstChild.textContent=title;m.appendChild(b);m.hidden=false;
+  const q=x=>b.querySelector(x);
+  return{ins:t=>q('.mi').textContent=t,view:h=>{q('.mv').innerHTML=h;return q('.mv')},fb:(t,bad)=>{const f=q('.mf');f.textContent=t;f.style.color=bad?'var(--bad)':'var(--good)'},
+   btns:a=>{const r=q('.mb');r.innerHTML='';a.forEach(([l,f,alt])=>{const x=document.createElement('button');x.className='btn'+(alt?' alt':'');x.textContent=l;x.onclick=f;r.appendChild(x)})}}}
+function miniWrong(ui,t){G.mist++;G.score=Math.max(0,G.score-D().pen);snd('bad');updHud();ui.fb('خطأ: '+t,true)}
+function miniOk(ui,t){snd('good');ui.fb(t,false)}
+const FING='<rect x="20" y="60" width="200" height="70" rx="35" fill="#EDB88F" stroke="#C98F66" stroke-width="3"/>';
+function runMeasure(reading,done){
+  const ui=miniBox('افحص السكر بنفسك');ui.btns([]);
+  const T='<text text-anchor="middle" fill="currentColor" font-size="13" font-weight="700"';
+  function s1(){ui.ins('1 من 4: اختر شريط الفحص الصحيح وركّبه في الجهاز.');ui.fb('');
+    const v=ui.view(`<svg class="sv" viewBox="0 0 320 210"><rect x="30" y="50" width="100" height="150" rx="16" fill="#fff" stroke="#1E7BD8" stroke-width="4"/><rect x="44" y="80" width="72" height="44" rx="6" fill="#1b2733"/><rect x="73" y="38" width="14" height="14" fill="#556"/>
+      <g id="a" class="tap"><rect x="170" y="70" width="28" height="110" rx="3" fill="#fff" stroke="#8899aa" stroke-width="2"/><rect x="170" y="70" width="28" height="16" fill="#E5484D"/>${T} x="184" y="198">صالح</text></g>
+      <g id="b" class="tap"><rect x="240" y="70" width="28" height="110" rx="3" fill="#d8d8d8" stroke="#8899aa" stroke-width="2"/><rect x="240" y="70" width="28" height="16" fill="#999"/>${T} x="254" y="198" fill="#C93A3F">منتهي الصلاحية</text></g></svg>`);
+    v.querySelector('#b').onclick=()=>miniWrong(ui,'لا نستخدم شريطًا منتهي الصلاحية، فالنتيجة تكون غير دقيقة. تأكد من التاريخ دائمًا.');
+    v.querySelector('#a').onclick=()=>{v.querySelector('#a').remove();v.querySelector('#b').remove();
+      v.querySelector('svg').insertAdjacentHTML('beforeend',`<rect x="73" y="26" width="14" height="30" fill="#fff" stroke="#8899aa"/><rect x="73" y="26" width="14" height="6" fill="#E5484D"/><text x="80" y="108" text-anchor="middle" fill="#8FE3B0" font-size="13" font-weight="700">ضع الدم</text>`);
+      miniOk(ui,'ركّبت شريطًا صالحًا. الجهاز جاهز.');setTimeout(s2,900)}}
+  function zones(f){return `<svg class="sv" viewBox="0 0 320 210">${FING}<g id="side" class="tap"><circle cx="70" cy="95" r="26" fill="rgba(30,123,216,.12)" stroke="#1E7BD8" stroke-width="3" stroke-dasharray="5 4"/>${T} x="70" y="150" fill="#1E7BD8">جانب الإصبع</text></g>
+   <g id="mid" class="tap"><circle cx="150" cy="95" r="26" fill="rgba(229,72,77,.1)" stroke="#E5484D" stroke-width="3" stroke-dasharray="5 4"/>${T} x="150" y="150" fill="#C93A3F">وسط الإصبع</text></g>${f||''}</svg>`}
+  function s2(){ui.ins('2 من 4: اختر المكان المناسب للوخز في طرف الإصبع.');ui.fb('');
+    const v=ui.view(zones());v.querySelector('#mid').onclick=()=>miniWrong(ui,'وسط الإصبع أكثر ألمًا وحساسية. نوخز جانب الإصبع.');
+    v.querySelector('#side').onclick=()=>{miniOk(ui,'اخترت جانب الإصبع. هذا أقل ألمًا.');setTimeout(s3,800)}}
+  function s3(){ui.ins('3 من 4: اضغط زر الوخز لتحصل على قطرة دم.');ui.fb('');
+    const v=ui.view(zones('<rect x="40" y="12" width="60" height="30" rx="8" fill="#556"/><rect x="62" y="40" width="16" height="30" fill="#889"/>'));
+    v.querySelector('#mid').onclick=null;v.querySelector('#side').onclick=null;
+    ui.btns([['اوخز الآن',()=>{snd('pick');snd('lancet');v.querySelector('svg').insertAdjacentHTML('beforeend','<path d="M70 92 q-9 14 0 20 q9 -6 0 -20z" fill="#D7263D"/>');miniOk(ui,'ظهرت قطرة دم صغيرة.');ui.btns([]);setTimeout(s4,900)}]])}
+  function s4(){ui.ins('4 من 4: اسحب الجهاز حتى يلمس طرف الشريط قطرة الدم.');ui.fb('');ui.btns([]);
+    const v=ui.view(`<svg class="sv" id="sv4" viewBox="0 0 320 210"><rect x="130" y="50" width="180" height="70" rx="35" fill="#EDB88F" stroke="#C98F66" stroke-width="3"/><path d="M175 118 q-9 14 0 20 q9 -6 0 -20z" fill="#D7263D"/>
+      <g id="mg" style="cursor:grab"><rect x="0" y="0" width="100" height="56" rx="10" fill="#fff" stroke="#1E7BD8" stroke-width="4"/><rect x="10" y="10" width="46" height="26" rx="4" fill="#1b2733"/><text id="dsp" x="33" y="28" text-anchor="middle" fill="#8FE3B0" font-size="11" font-weight="700">ضع الدم</text><rect x="100" y="20" width="40" height="14" fill="#fff" stroke="#8899aa"/><rect x="132" y="20" width="8" height="14" fill="#E5484D"/></g></svg>`);
+    const sv=v.querySelector('svg'),g=sv.querySelector('#mg');let mx=10,my=150,drag=false,ox=0,oy=0,fin=false;const place=()=>g.setAttribute('transform',`translate(${mx},${my})`);place();
+    const pt=e=>{const p=sv.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(sv.getScreenCTM().inverse())};
+    g.addEventListener('pointerdown',e=>{if(fin)return;drag=true;const p=pt(e);ox=p.x-mx;oy=p.y-my;g.setPointerCapture(e.pointerId);e.preventDefault()});
+    g.addEventListener('pointermove',e=>{if(!drag||fin)return;const p=pt(e);mx=Math.max(0,Math.min(180,p.x-ox));my=Math.max(0,Math.min(150,p.y-oy));place();
+      if(Math.hypot(mx+140-175,my+27-132)<20){fin=true;drag=false;snd('pick');count()}});
+    g.addEventListener('pointerup',()=>{drag=false});
+    function count(){ui.ins('انتظر قراءة الجهاز…');let n=3;const d=sv.querySelector('#dsp');d.textContent=n;
+      const iv=setInterval(()=>{n--;snd('beep');if(n>0){d.textContent=n;return}clearInterval(iv);d.textContent=reading;d.setAttribute('font-size','15');
+        const low=reading<70,hi=reading>180;miniOk(ui,`القراءة ${reading} مجم/دل (${low?'منخفض':hi?'مرتفع':'مناسب'}).`);ui.ins('أحسنت! أتممت الفحص بنفسك.');ui.btns([['متابعة',()=>{done()}]])},900)}}
+  s1()}
+function runInject(done){
+  const ui=miniBox('احقن الإنسولين بنفسك');const units=[4,6,8][(G.i===undefined?0:Math.abs(Number(G.i)||0))%3];let dose=0;
+  const T='<text text-anchor="middle" fill="currentColor" font-size="13" font-weight="700"';
+  function s1(){ui.ins(`1 من 5: اضبط الجرعة حسب خطة الطبيب (مثال تدريبي: ${units} وحدات).`);ui.fb('');
+    const v=ui.view(`<svg class="sv" viewBox="0 0 320 150"><rect x="30" y="50" width="200" height="40" rx="14" fill="#fff" stroke="#1E7BD8" stroke-width="4"/><rect x="30" y="50" width="60" height="40" rx="14" fill="#1E7BD8"/><rect x="230" y="62" width="40" height="16" rx="3" fill="#889"/><rect x="100" y="58" width="70" height="24" rx="4" fill="#E8F4FF" stroke="#1E7BD8"/><text id="dv" x="135" y="76" text-anchor="middle" font-size="18" font-weight="800" fill="#12304A">0</text>${T} x="160" y="125">وحدات</text></svg>`);
+    const upd=()=>v.querySelector('#dv').textContent=dose;
+    ui.btns([['−',()=>{dose=Math.max(0,dose-1);upd()},1],['+',()=>{dose=Math.min(20,dose+1);upd()},1],['تأكيد الجرعة',()=>{if(dose!==units){miniWrong(ui,`الجرعة في الخطة ${units} وحدات. اضبطها بدقة؛ لا نزيد ولا ننقص.`)}else{miniOk(ui,'الجرعة مضبوطة كما في الخطة.');ui.btns([]);setTimeout(s2,800)}}]])}
+  function s2(){ui.ins('2 من 5: ركّب إبرة جديدة على القلم.');ui.fb('');ui.btns([]);
+    const v=ui.view(`<svg class="sv" viewBox="0 0 320 170"><g id="n" class="tap"><rect x="60" y="40" width="14" height="70" rx="3" fill="#E7F8EE" stroke="#168A5B" stroke-width="2"/><line x1="67" y1="110" x2="67" y2="125" stroke="#556" stroke-width="2"/>${T} x="67" y="150" fill="#168A5B">إبرة جديدة</text></g>
+      <g id="o" class="tap"><rect x="200" y="40" width="14" height="70" rx="3" fill="#f3dede" stroke="#C93A3F" stroke-width="2"/><path d="M207 110 l8 14" stroke="#556" stroke-width="2"/>${T} x="207" y="150" fill="#C93A3F">إبرة مستعملة</text></g></svg>`);
+    v.querySelector('#o').onclick=()=>miniWrong(ui,'لا نعيد استخدام الإبرة. المستعملة تتأذى وقد تسبب ألمًا وعدوى. نستعمل إبرة جديدة كل مرة.');
+    v.querySelector('#n').onclick=()=>{miniOk(ui,'ركّبت إبرة جديدة.');setTimeout(s3,800)}}
+  function s3(){ui.ins('3 من 5: اختر مكان الحقن المناسب.');ui.fb('');
+    const v=ui.view(`<svg class="sv" viewBox="0 0 320 200"><ellipse cx="160" cy="105" rx="105" ry="90" fill="#EDB88F" stroke="#C98F66" stroke-width="3"/><circle cx="160" cy="105" r="5" fill="#C98F66"/>
+      <g id="z1" class="tap"><circle cx="95" cy="110" r="26" fill="rgba(229,72,77,.12)" stroke="#E5484D" stroke-width="3" stroke-dasharray="5 4"/><circle cx="95" cy="110" r="4" fill="#E5484D"/>${T} x="95" y="160" fill="#C93A3F" font-size="11">حقنت هنا أمس</text></g>
+      <g id="z2" class="tap"><circle cx="160" cy="105" r="22" fill="rgba(229,72,77,.06)" stroke="#E5484D" stroke-width="3" stroke-dasharray="5 4"/><circle cx="160" cy="105" r="5" fill="#C98F66"/>${T} x="160" y="55" fill="#C93A3F" font-size="11">قرب السرّة</text></g>
+      <g id="z3" class="tap"><circle cx="228" cy="115" r="26" fill="rgba(30,123,216,.12)" stroke="#1E7BD8" stroke-width="3" stroke-dasharray="5 4"/>${T} x="228" y="165" fill="#1E7BD8" font-size="11">مكان جديد</text></g></svg>`);
+    v.querySelector('#z1').onclick=()=>miniWrong(ui,'لا نحقن في مكان حقنة الأمس. التكرار يسبب تكتلات وتورّمًا ويؤثر على امتصاص الإنسولين. نبدّل الأماكن.');
+    v.querySelector('#z2').onclick=()=>miniWrong(ui,'نبتعد عن السرّة بنحو 5 سم تقريبًا. نختار مكانًا بعيدًا عنها.');
+    v.querySelector('#z3').onclick=()=>{miniOk(ui,'اخترت مكانًا جديدًا. نبدّل الأماكن في كل مرة.');setTimeout(s4,800)}}
+  function s4(){ui.ins('4 من 5: أدخل الإبرة ثم اضغط زر الحقن مع الاستمرار حتى يكتمل الشريط.');ui.fb('');ui.btns([]);
+    const v=ui.view(`<svg class="sv" viewBox="0 0 320 130"><rect x="0" y="80" width="320" height="50" fill="#EDB88F"/><g id="pen" style="transition:transform .5s"><rect x="135" y="-20" width="50" height="80" rx="10" fill="#fff" stroke="#1E7BD8" stroke-width="4"/><rect x="150" y="-34" width="20" height="14" fill="#889"/><line x1="160" y1="60" x2="160" y2="80" stroke="#556" stroke-width="3"/></g></svg>
+      <div style="position:absolute"></div>`);
+    const row=document.createElement('div');row.style.cssText='width:100%;display:flex;flex-direction:column;gap:8px;margin-top:8px';
+    ui.btns([['أدخل الإبرة',()=>{v.querySelector('#pen').style.transform='translateY(30px)';snd('click');ui.btns([]);hold()}]]);
+    function hold(){ui.ins('اضغط مع الاستمرار على زر الحقن…');const mb=document.querySelector('#mini .mb');
+      mb.innerHTML='<div class="bar" style="flex:1 1 100%"><i></i></div><button class="btn hold" style="flex:1 1 100%">اضغط باستمرار</button>';
+      const bar=mb.querySelector('i'),bt=mb.querySelector('button');let p=0,on=false,raf=0,lt=0;
+      const tick=t=>{if(!on)return;p+=(t-lt)/1600;lt=t;bar.style.width=Math.min(100,p*100)+'%';if(p>=1){on=false;snd('good');miniOk(ui,'تم حقن الجرعة كاملة.');mb.innerHTML='';setTimeout(s5,700);return}raf=requestAnimationFrame(tick)};
+      bt.addEventListener('pointerdown',e=>{snd('inject');on=true;lt=performance.now();raf=requestAnimationFrame(tick);bt.setPointerCapture(e.pointerId);e.preventDefault()});
+      const up=()=>{if(on){on=false;if(p<1){p=0;bar.style.width='0';miniWrong(ui,'رفعت إصبعك قبل اكتمال الحقن. اضغط حتى النهاية.')}}};
+      bt.addEventListener('pointerup',up);bt.addEventListener('pointercancel',up)}}
+  function s5(){ui.ins('5 من 5: ابقِ الإبرة في مكانها وعدّ إلى 10 قبل أن تسحبها.');ui.fb('');ui.btns([]);
+    const v=ui.view('<div style="align-self:center;text-align:center"><div id="cn" style="font-family:var(--font-display);font-size:64px;color:var(--accent)">0</div><div>ثانية</div></div>');
+    let n=0;const iv=setInterval(()=>{n++;snd('tick');v.querySelector('#cn').textContent=n;if(n>=10){clearInterval(iv);ui.fb('');ui.btns([['اسحب الإبرة',()=>{miniOk(ui,'سحبت الإبرة بعد 10 ثوانٍ حتى لا يتسرب الإنسولين. الآن نرميها في علبة الأدوات الحادة.');ui.btns([['متابعة',()=>done()]])}]])}},600)}
+  s1()}
+
+/* ---------- update / render ---------- */
+function update(dt){
+  T+=dt;if(!G||G.over||G.modal)return;
+  if(G.bubble){G.bubble.until-=dt;if(G.bubble.until<=0)G.bubble=null}
+  if(G.reading){G.reading.until-=dt;if(G.reading.until<=0)G.reading=null}
+  if(G.wait){G.wait.left-=dt;if(G.wait.left<=0){const w=G.wait;G.wait=null;G.mood=w.mood;if(w.fin)G.finishIn=1.2;}return}
+  if(G.finishIn>0){G.finishIn-=dt;if(G.finishIn<=0)finish();return}
+  G.t+=dt;if(G.grace>0)G.grace-=dt;
+  let vx=0,vy=0;
+  if(ptr){const dx=ptr.x-P.x,dy=ptr.y-P.y,d=Math.hypot(dx,dy);if(d>5){vx=dx/d;vy=dy/d}}
+  if(keys.ArrowLeft||keys.a)vx=-1;if(keys.ArrowRight||keys.d)vx=1;if(keys.ArrowUp||keys.w)vy=-1;if(keys.ArrowDown||keys.s)vy=1;
+  const sp=P.z>0?210:185;P.moving=!!(vx||vy);
+  if(P.moving){const m=Math.hypot(vx,vy)||1;P.x+=vx/m*sp*dt;P.y+=vy/m*sp*dt;if(vx)P.face=vx>0?1:-1;P.ph+=dt*14}
+  P.x=Math.max(28,Math.min(612,P.x));P.y=Math.max(245,Math.min(500,P.y));
+  if(jumpReq&&P.z===0){P.vz=560;snd('jump')}jumpReq=false;
+  if(P.z>0||P.vz>0){P.z+=P.vz*dt;P.vz-=1500*dt;if(P.z<=0){P.z=0;P.vz=0}}
+  if(P.z>=14)G.items.forEach(i=>i.dw=0);
+  if(P.z<14&&G.grace<=0){
+    if(!G.carry)for(const it of G.items){if(Math.hypot(it.x-P.x,it.y-P.y)<28){it.dw=(it.dw||0)+dt;if(it.dw>=D().dwell){it.dw=0;onPick(it);break}}else it.dw=0}
+    const pt=G.L.patient;
+    if(G.carry&&Math.hypot(pt.x-P.x,pt.y-P.y)<66)beginApply();
+    else if(!G.carry&&!G.bubble&&Math.hypot(pt.x-P.x,pt.y-P.y)<66&&pt.say&&G.step<G.L.steps.length)G.bubble={text:G.mood==='ok'||G.mood==='happy'?pt.say:pt.say,until:2.2};
+  }
+  for(const s of G.stars){if(!s.got&&P.z>30&&Math.abs(s.x-P.x)<30&&Math.abs(s.y-P.y)<26){s.got=true;G.starsGot++;G.score+=5;snd('star');updHud()}}
+  updHud();
+}
+function render(){
+  const c=ctx;c.clearRect(0,0,W,H);
+  if(!G){return}
+  const L=G.L;drawScene(L.scene);
+  const ents=[];
+  G.items.forEach(it=>{if(G.carry!==it.id)ents.push({y:it.y,f:()=>{if(it.dw>0){c.beginPath();c.arc(it.x,it.y-8,30,-PI/2,-PI/2+PI*2*Math.min(1,it.dw/D().dwell));c.strokeStyle='#1E7BD8';c.lineWidth=4;c.stroke()}drawItem(c,it.id,it.x,it.y-8,1.15,(D().labels==='all'||Math.hypot(it.x-P.x,it.y-P.y)<85)?toolName(it.id):null,true)}})});
+  ents.push({y:L.patient.y,f:()=>drawPatient(L,G.mood,L.patient.furn==='bag'?G.step:0)});
+  ents.push({y:P.y,f:()=>{
+    c.beginPath();c.ellipse(P.x,P.y+2,16-P.z*.08,5,0,0,PI*2);c.fillStyle='rgba(0,0,0,.2)';c.fill();
+    drawKid(c,P.x,P.y-P.z,{mood:'ok',girl:isF(),shirt:'#1E7BD8',pants:'#27406B',hair:isF()?'#3B2416':'#2B1B12',badge:true,moving:P.moving&&P.z===0,ph:P.ph,face:P.face,carry:!!G.carry});
+    txt(c,prof().name,P.x,P.y+14,12,'#12304A',800);
+    if(G.carry){drawItem(c,G.carry,P.x,P.y-P.z-84,.95+Math.sin(T*6)*.02,null,false)}}});
+  ents.sort((a,b)=>a.y-b.y).forEach(e=>e.f());
+  G.stars.forEach(s=>{if(!s.got){const y=s.y-82+Math.sin(T*3+s.x)*3;circ(c,s.x,y,15,'rgba(255,230,120,.3)');star(c,s.x,y,10,'#FFD23F')}});
+  if(L.scene==='night'&&G.step===0){c.fillStyle='rgba(4,8,28,.45)';c.fillRect(0,0,W,H)}
+  const pt=L.patient;
+  if(G.bubble&&G.bubble.text){const t=fixG(G.bubble.text);c.font='700 14px Tajawal,system-ui,sans-serif';const w=Math.min(250,c.measureText(t).width+24),bx=Math.max(8,Math.min(W-w-8,pt.x-w/2)),by=pt.y-(pt.furn==='bag'?150:pt.furn==='bed'||pt.furn==='floor'?80:122);
+    rr(c,bx,by,w,30,12,'#fff','#8CC8EA');poly(c,[[pt.x-6,by+30],[pt.x+6,by+30],[pt.x,by+39]],'#fff');txt(c,t,bx+w/2,by+15.5,14,'#12304A',700)}
+  if(pt.furn!=='bag'){txt(c,pt.name==='أنت'?prof().name:pt.name,pt.x,pt.y+(pt.furn==='table'?48:26),13,'#12304A',800)}
+  if(G.reading){const r=G.reading,x=W/2-70,y=22;rr(c,x,y,140,92,14,'#243B53','#fff');rr(c,x+10,y+10,120,52,6,r.col);txt(c,String(r.v),x+70,y+34,34,'#fff',800);txt(c,'مجم/دل · '+r.txt,x+70,y+78,13,'#fff',700)}
+  if(G.wait){c.fillStyle='rgba(8,28,46,.72)';c.fillRect(0,0,W,H);circ(c,W/2,H/2-20,50,'#fff','#8CC8EA');for(let i=0;i<12;i++){const a=i*PI/6;line(c,W/2+Math.cos(a)*42,H/2-20+Math.sin(a)*42,W/2+Math.cos(a)*47,H/2-20+Math.sin(a)*47,'#4F6F88',2)}
+    const a=T*9;line(c,W/2,H/2-20,W/2+Math.cos(a)*36,H/2-20+Math.sin(a)*36,'#E5484D',3);line(c,W/2,H/2-20,W/2+Math.cos(a/12)*22,H/2-20+Math.sin(a/12)*22,'#12304A',4);
+    txt(c,G.wait.label,W/2,H/2+60,24,'#fff',800)}
+}
+function loop(now){
+  if(!running)return;const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);render();requestAnimationFrame(loop)}
+
+/* ---------- input ---------- */
+function toLogical(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W,y:(e.clientY-r.top)/r.height*H}}
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId)}catch(_){}ptr=toLogical(e);e.preventDefault()});
+cv.addEventListener('pointermove',e=>{if(ptr)ptr=toLogical(e)});
+['pointerup','pointercancel','lostpointercapture'].forEach(ev=>cv.addEventListener(ev,()=>{ptr=null}));
+window.addEventListener('keydown',e=>{if(!G||$('game').hidden)return;if(e.key===' '||e.code==='Space'){if(!G.modal&&document.activeElement.tagName!=='BUTTON'){jumpReq=true;e.preventDefault()}}
+  const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=true;if(k.startsWith('Arrow'))e.preventDefault()});
+window.addEventListener('keyup',e=>{const k=e.key.length===1?e.key.toLowerCase():e.key;keys[k]=false});
+$('jump').addEventListener('pointerdown',e=>{jumpReq=true;e.preventDefault()});
+$('jump').addEventListener('keydown',e=>{if(e.key==='Enter')jumpReq=true});
+$('hint').onclick=()=>{if(!G||G.over||G.modal)return;const s=G.L.steps[G.step];if(!s)return;G.hints++;G.score=Math.max(0,G.score-D().hint);updHud();setMsg('','تلميح',s.goal)};
+$('drop').onclick=()=>{if(G&&G.carry){G.carry=null;$('drop').hidden=true;G.grace=.8;setMsg('','أعدت الأداة','اختر الأداة المناسبة للخطوة الحالية.')}};
+$('mute').onclick=()=>{muted=!muted;$('mute').textContent=muted?'مكتوم':'صوت'};
+$('back').onclick=()=>showMenu();
+
+/* ---------- menu & certificate ---------- */
+function showMenu(){
+  if(G)G.over=true;running=false;ptr=null;
+  const box=$('levels');box.innerHTML='';let tot=0,done=0;
+  const w=$('who');w.innerHTML='<div class="top"><b></b><button class="btn alt" id="editP" type="button">تعديل بياناتي</button></div><div class="seg" id="wd"></div><small class="note" id="wdn" style="text-align:right"></small>';
+  w.querySelector('b').textContent=`أهلًا ${prof().name}، ${prof().age} سنة`;$('editP').onclick=showProfile;
+  const drawD=()=>{segDiff($('wd'),prof().diff,k=>{SAVE.profile.diff=k;store.set(SAVE);drawD()});$('wdn').textContent='مستوى اللعب: '+D().desc};drawD();
+  const tb=$('train');tb.innerHTML='';
+  TRAIN.forEach(L=>{const b=SAVE.best[L.key];const el=document.createElement('button');el.className='lv';
+    el.innerHTML=`<span class="n">تدريب</span><span class="t"></span><span class="s"></span><span class="st">${b?'★'.repeat(b.stars)+'<i>'+'★'.repeat(3-b.stars)+'</i>':'<i>★★★</i>'}</span>`;
+    el.querySelector('.t').textContent=L.name;el.querySelector('.s').textContent=L.sub;el.onclick=()=>startLevel(L);tb.appendChild(el)});
+  LEVELS.forEach((L,i)=>{const b=SAVE.best[i];if(b){tot+=b.score;done++}
+    const el=document.createElement('button');el.className='lv';
+    el.innerHTML=`<span class="n">المرحلة ${i+1}</span><span class="t"></span><span class="s"></span><span class="st">${b?'★'.repeat(b.stars)+'<i>'+'★'.repeat(3-b.stars)+'</i>':'<i>★★★</i>'}</span><span class="s">${b?'أفضل نتيجة: '+b.score:'لم تُلعب بعد'}</span>`;
+    el.querySelector('.t').textContent=L.name;el.querySelectorAll('.s')[0].textContent=L.sub;el.onclick=()=>startLevel(i);box.appendChild(el)});
+  $('tot').textContent=`مجموع النقاط: ${tot} · أنجزت ${done} من ${LEVELS.length}`;
+  $('certBtn').disabled=done<LEVELS.length;$('certBtn').title=done<LEVELS.length?'أنهِ المراحل الثماني لتحصل على الشهادة':'';
+  show('menu')}
+function showCert(){let tot=0;LEVELS.forEach((_,k)=>{if(SAVE.best[k])tot+=SAVE.best[k].score});$('certPts').textContent=tot;
+  $('certDate').textContent=new Date().toLocaleDateString('ar-SA',{year:'numeric',month:'long',day:'numeric'});
+  $('nm').value=SAVE.name||prof().name;const f=isF();
+  $('certTitle').textContent=f?'بطلة التحكم بالسكر':'بطل التحكم بالسكر';
+  $('certTxt').textContent=(f?'أتمّت':'أتمّ')+' المواقف الثمانية بنجاح: الصباح والمدرسة والليل والحفلة والمطعم والرحلة والطوارئ وشرح لصديق، '+(f?'وتعلّمت':'وتعلّم')+' متى '+(f?'تفحص':'يفحص')+' السكر و'+(f?'تحقن':'يحقن')+' الإنسولين و'+(f?'تعالج':'يعالج')+' الانخفاض والارتفاع و'+(f?'تتصل':'يتصل')+' بالإسعاف 997. مستوى اللعب: '+D().name+'، العمر: '+prof().age+' سنة.';$('end').hidden=true;running=false;if(G)G.over=true;show('certSec')}
+$('certBtn').onclick=showCert;$('certBack').onclick=showMenu;
+$('nm').addEventListener('input',e=>{SAVE.name=e.target.value;store.set(SAVE)});
+if(SAVE.profile)showMenu();else showProfile();
+if(document.fonts&&document.fonts.load){document.fonts.load('700 14px Tajawal');document.fonts.load('20px Lalezar')}
+})();
+</script>
+</body>
+</html>
